@@ -27,6 +27,11 @@ let allListings = [];      // every listing in the chosen city
 let allTags = [];          // the app's interest tags, for the "Vibe" filter
 let shownCount = PAGE_SIZE;
 
+// Going back to this page puts people where they were: we restore the
+// number of results shown and the scroll spot ourselves (saved in the
+// browser history), because the results load after the browser would try.
+history.scrollRestoration = "manual";
+
 
 /* --------------------------------------------------------------------------
    Reading and writing the filters
@@ -74,7 +79,7 @@ function saveFiltersToAddress(filters) {
     else if (value) params.set(key, value);
   });
   const query = params.toString();
-  history.replaceState(null, "", query ? `?${query}` : location.pathname);
+  history.replaceState({ shown: shownCount }, "", query ? `?${query}` : location.pathname);
 }
 
 /* Sets the form on screen to match the filters. */
@@ -286,8 +291,8 @@ function renderActiveFilters(filters) {
 /* Works out and shows the results for whatever is in the form. */
 function update({ resetPaging = true } = {}) {
   const filters = filtersFromForm();
-  saveFiltersToAddress(filters);
   if (resetPaging) shownCount = PAGE_SIZE;
+  saveFiltersToAddress(filters);
 
   const results = findResults(filters);
   updateTitle(filters);
@@ -357,8 +362,18 @@ async function start() {
   const filters = filtersFromAddress();
   if (filters.q) addRecentSearch(filters.q);
   fillForm(filters);
-  update();
+
+  // Back from a listing: show as many results as before, at the same spot
+  const saved = history.state;
+  if (saved?.shown > PAGE_SIZE) shownCount = saved.shown;
+  update({ resetPaging: false });
+  if (saved?.scrollY) scrollTo(0, saved.scrollY);
 }
+
+// Remember the scroll spot when leaving the page
+addEventListener("pagehide", () => {
+  history.replaceState({ ...history.state, scrollY: scrollY }, "");
+});
 
 // Any change in the filters updates the results straight away.
 // Typing waits a moment so results don't flicker on every letter.
