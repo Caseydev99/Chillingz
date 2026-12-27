@@ -143,16 +143,21 @@ export async function onUserChanged(user) {
 
 /* Remembers a search, newest first, without repeats. */
 export function addRecentSearch(text) {
-  const searches = storage
-    .get(RECENT_SEARCHES_KEY, [])
-    .filter((item) => item.toLowerCase() !== text.toLowerCase());
-  searches.unshift(text);
-  storage.set(RECENT_SEARCHES_KEY, searches.slice(0, MAX_RECENT_SEARCHES));
+  text = text.trim().replace(/\s+/g, " ");
+  if (!text) return;
+  storage.set(RECENT_SEARCHES_KEY, getRecentSearches([text, ...storage.get(RECENT_SEARCHES_KEY, [])]).slice(0, MAX_RECENT_SEARCHES));
 }
 
-/* The visitor's recent searches, newest first. */
-export function getRecentSearches() {
-  return storage.get(RECENT_SEARCHES_KEY, []);
+/* The visitor's recent searches, newest first, each shown once
+   (ignoring capitals and spaces, which also tidies lists saved before this rule). */
+export function getRecentSearches(searches = storage.get(RECENT_SEARCHES_KEY, [])) {
+  const seen = new Set();
+  return searches.filter((item) => {
+    const key = String(item).trim().replace(/\s+/g, " ").toLowerCase();
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 
